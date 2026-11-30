@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.36](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.35...lang198x-ca65-v0.0.36) - 2026-11-30
 
+The `ir` feature now lowers to `asm198x-ir` 0.1, its first release from its
+own repository, [`asm198x/ir`](https://github.com/asm198x/ir). The contract is
+unchanged from 0.0.78, so code using the `ir` feature needs only its own
+`asm198x-ir` requirement moved to `0.1`. Mixing this release with an
+`asm198x-ir` 0.0.x in one build gives two incompatible copies of its types,
+which is why this is marked breaking. Without the `ir` feature, nothing
+changes.
+
 ### Added
 
 - *(ir)* [**breaking**] lower to asm198x-ir 0.1
