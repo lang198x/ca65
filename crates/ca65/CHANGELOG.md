@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.36](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.35...lang198x-ca65-v0.0.36) - 2026-11-30
+
+### Added
+
+- *(ir)* [**breaking**] lower to asm198x-ir 0.1
+
 ## [0.0.35](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.34...lang198x-ca65-v0.0.35) - 2026-11-06
 
 ### Fixed
