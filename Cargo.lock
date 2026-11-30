@@ -4,9 +4,9 @@ version = 4
 
 [[package]]
 name = "asm198x-ir"
-version = "0.0.77"
+version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4045263defb22077161120182d59ba76aaa22c18e40f2aaf4803539be89ccccb"
+checksum = "cdce1ccf805157ddd67fbbaabbefbe763b98bd63bbc467c2713f503489c10ff4"
 dependencies = [
  "isa198x",
  "serde",

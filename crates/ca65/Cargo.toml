@@ -11,9 +11,9 @@ categories = ["parsing"]
 
 [dependencies]
 lang198x-syntax = "0.1.4"
-# A range, as in lang198x-z80-asm: Asm198x patches this to its own workspace
-# copy, so its releases must still match. CI resolves the newest.
-asm198x-ir = { version = ">=0.0.72, <0.1", optional = true }
+# asm198x-ir is versioned on its own from 0.1 (asm198x/ir). Asm198x must
+# require the same 0.1 from crates.io, so a build holds one copy of its types.
+asm198x-ir = { version = "0.1", optional = true }
 # The instruction forms lowering chooses from; asm198x-ir names its types.
 isa198x = { version = "0.1.10", optional = true }
 
