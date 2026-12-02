@@ -198,12 +198,30 @@ fn an_endrepeat_partway_through_a_line_joins_the_next_line() {
 }
 
 #[test]
-fn exitmacro_leaves_a_repeat_inside_the_macro_at_once() {
-    // ca65 V2.19 gives 00 01 02 09: it finishes the repeat before leaving
-    // the macro. Its manual says `.exitmacro` aborts the expansion
-    // immediately, so this is a bug, and it is not copied.
-    let source = ".macro m\n.repeat 3, i\n.if i = 1\n.exitmacro\n.endif\n.byte i\n.endrepeat\n.byte 7\n.endmacro\nm\n.byte 9\n";
-    assert_eq!(run(source).as_deref(), Ok(&[0, 9][..]));
+fn exitmacro_inside_a_repeat_ends_the_macro_once_the_repeat_has_run() {
+    // Measured on ca65 V2.19: the repeat runs to its end, every line of
+    // every round, and the macro's lines after it are skipped. Its manual
+    // says `.exitmacro` aborts the expansion immediately; ca65 is copied.
+    for (source, bytes) in [
+        (
+            ".macro m\n.repeat 3, i\n.if i = 1\n.exitmacro\n.endif\n.byte i\n.endrepeat\n.byte 7\n.endmacro\nm\n.byte 9\n",
+            &[0, 1, 2, 9][..],
+        ),
+        (
+            ".macro m\n.repeat 2, i\n.repeat 2, j\n.if i*2+j = 0\n.exitmacro\n.endif\n.byte i*16+j\n.endrepeat\n.byte $e0+i\n.endrepeat\n.byte 7\n.endmacro\nm\n.byte 9\n",
+            &[0x00, 0x01, 0xe0, 0x10, 0x11, 0xe1, 0x09][..],
+        ),
+        (
+            ".macro m\n.repeat 2, i\n.exitmacro\n.byte i\n.endrepeat\n.byte 7\n.endmacro\nm\nm\n.byte 9\n",
+            &[0, 1, 0, 1, 9][..],
+        ),
+        (
+            ".macro inner\n.repeat 2, i\n.exitmacro\n.byte i\n.endrepeat\n.byte 5\n.endmacro\n.macro outer\ninner\n.byte 6\n.endmacro\nouter\n.byte 9\n",
+            &[0, 1, 6, 9][..],
+        ),
+    ] {
+        assert_eq!(run(source).as_deref(), Ok(bytes), "{source:?}");
+    }
 }
 
 #[test]
