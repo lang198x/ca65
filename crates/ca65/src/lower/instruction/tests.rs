@@ -393,7 +393,7 @@ fn every_measured_huc6280_line_matches_ca65() {
 /// registers 8 bits wide. `None` is a line ca65 refused, with its message,
 /// or one lowering does not handle yet.
 const MEASURED_65816: &[(&str, Option<&str>)] = &[
-    ("cop", None), // ca65: 02; refused, Asm198x's `cop-signature` divergence
+    ("cop", Some("02")), // the 65816 reads a signature byte too; ca65 is copied
     ("cop #$12", Some("0212")),
     ("cop $12", Some("0212")),
     ("wdm", None), // Illegal addressing mode
@@ -844,7 +844,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("brk", Some("00")),
     ("ora ($12,x)", Some("0112")),
     ("jsr ($12)", Some("0212")),
-    ("bbs0 a, 2", Some("0300")), // ca65: 03ff; the manual counts from * + 2
+    ("bbs0 a, 2", Some("03ff")), // the manual: 0300; ca65 is copied
     ("ora $12", Some("0512")),
     ("asl $12", Some("0612")),
     ("bbs0 $12, 3", Some("071200")),
@@ -858,13 +858,13 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("bpl 2", Some("1000")),
     ("ora ($12),y", Some("1112")),
     ("clt", Some("12")),
-    ("bbc0 a, 2", Some("1300")), // ca65: 13ff; the manual counts from * + 2
+    ("bbc0 a, 2", Some("13ff")), // the manual: 1300; ca65 is copied
     ("ora $12,x", Some("1512")),
     ("asl $12,x", Some("1612")),
     ("bbc0 $12, 3", Some("171200")),
     ("clc", Some("18")),
     ("ora $3456,y", Some("195634")),
-    ("dec a", Some("1a")), // ca65: 3a; the manual gives $1A
+    ("dec a", Some("3a")), // the manual: 1a; ca65 is copied
     ("clb0 a", Some("1b")),
     ("ora $3456,x", Some("1d5634")),
     ("asl $3456,x", Some("1e5634")),
@@ -872,7 +872,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("jsr $3456", Some("205634")),
     ("and ($12,x)", Some("2112")),
     ("jsr $FF12", Some("2212")),
-    ("bbs1 a, 2", Some("2300")), // ca65: 23ff; the manual counts from * + 2
+    ("bbs1 a, 2", Some("23ff")), // the manual: 2300; ca65 is copied
     ("bit $12", Some("2412")),
     ("and $12", Some("2512")),
     ("rol $12", Some("2612")),
@@ -888,22 +888,22 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("bmi 2", Some("3000")),
     ("and ($12),y", Some("3112")),
     ("set", Some("32")),
-    ("bbc1 a, 2", Some("3300")), // ca65: 33ff; the manual counts from * + 2
+    ("bbc1 a, 2", Some("33ff")), // the manual: 3300; ca65 is copied
     ("and $12,x", Some("3512")),
     ("rol $12,x", Some("3612")),
     ("bbc1 $12, 3", Some("371200")),
     ("sec", Some("38")),
     ("and $3456,y", Some("395634")),
-    ("inc a", Some("3a")), // ca65: 1a; the manual gives $3A
+    ("inc a", Some("1a")), // the manual: 3a; ca65 is copied
     ("clb1 a", Some("3b")),
-    ("ldm $12, #$34", Some("3c3412")), // ca65: 3c1234; the manual lays the value first
+    ("ldm $12, #$34", Some("3c1234")), // the manual: 3c3412; ca65 is copied
     ("and $3456,x", Some("3d5634")),
     ("rol $3456,x", Some("3e5634")),
     ("clb1 $12", Some("3f12")),
     ("rti", Some("40")),
     ("eor ($12,x)", Some("4112")),
     ("stp", Some("42")),
-    ("bbs2 a, 2", Some("4300")), // ca65: 43ff; the manual counts from * + 2
+    ("bbs2 a, 2", Some("43ff")), // the manual: 4300; ca65 is copied
     ("com $12", Some("4412")),
     ("eor $12", Some("4512")),
     ("lsr $12", Some("4612")),
@@ -918,7 +918,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("seb2 $12", Some("4f12")),
     ("bvc 2", Some("5000")),
     ("eor ($12),y", Some("5112")),
-    ("bbc2 a, 2", Some("5300")), // ca65: 53ff; the manual counts from * + 2
+    ("bbc2 a, 2", Some("53ff")), // the manual: 5300; ca65 is copied
     ("eor $12,x", Some("5512")),
     ("lsr $12,x", Some("5612")),
     ("bbc2 $12, 3", Some("571200")),
@@ -931,7 +931,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("rts", Some("60")),
     ("adc ($12,x)", Some("6112")),
     ("mul $12,x", None),         // ca65 has no such mnemonic
-    ("bbs3 a, 2", Some("6300")), // ca65: 63ff; the manual counts from * + 2
+    ("bbs3 a, 2", Some("63ff")), // the manual: 6300; ca65 is copied
     ("tst $12", Some("6412")),
     ("adc $12", Some("6512")),
     ("ror $12", Some("6612")),
@@ -946,7 +946,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("seb3 $12", Some("6f12")),
     ("bvs 2", Some("7000")),
     ("adc ($12),y", Some("7112")),
-    ("bbc3 a, 2", Some("7300")), // ca65: 73ff; the manual counts from * + 2
+    ("bbc3 a, 2", Some("73ff")), // the manual: 7300; ca65 is copied
     ("adc $12,x", Some("7512")),
     ("ror $12,x", Some("7612")),
     ("bbc3 $12, 3", Some("771200")),
@@ -959,7 +959,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("bra 2", Some("8000")),
     ("sta ($12,x)", Some("8112")),
     ("rrf $12", Some("8212")),
-    ("bbs4 a, 2", Some("8300")), // ca65: 83ff; the manual counts from * + 2
+    ("bbs4 a, 2", Some("83ff")), // the manual: 8300; ca65 is copied
     ("sty $12", Some("8412")),
     ("sta $12", Some("8512")),
     ("stx $12", Some("8612")),
@@ -973,7 +973,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("seb4 $12", Some("8f12")),
     ("bcc 2", Some("9000")),
     ("sta ($12),y", Some("9112")),
-    ("bbc4 a, 2", Some("9300")), // ca65: 93ff; the manual counts from * + 2
+    ("bbc4 a, 2", Some("93ff")), // the manual: 9300; ca65 is copied
     ("sty $12,x", Some("9412")),
     ("sta $12,x", Some("9512")),
     ("stx $12,y", Some("9612")),
@@ -987,7 +987,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("ldy #$12", Some("a012")),
     ("lda ($12,x)", Some("a112")),
     ("ldx #$12", Some("a212")),
-    ("bbs5 a, 2", Some("a300")), // ca65: a3ff; the manual counts from * + 2
+    ("bbs5 a, 2", Some("a3ff")), // the manual: a300; ca65 is copied
     ("ldy $12", Some("a412")),
     ("lda $12", Some("a512")),
     ("ldx $12", Some("a612")),
@@ -1003,7 +1003,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("bcs 2", Some("b000")),
     ("lda ($12),y", Some("b112")),
     ("jmp ($12)", Some("b212")),
-    ("bbc5 a, 2", Some("b300")), // ca65: b3ff; the manual counts from * + 2
+    ("bbc5 a, 2", Some("b3ff")), // the manual: b300; ca65 is copied
     ("ldy $12,x", Some("b412")),
     ("lda $12,x", Some("b512")),
     ("ldx $12,y", Some("b612")),
@@ -1019,7 +1019,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("cpy #$12", Some("c012")),
     ("cmp ($12,x)", Some("c112")),
     ("wit", None),               // ca65 has no such mnemonic
-    ("bbs6 a, 2", Some("c300")), // ca65: c3ff; the manual counts from * + 2
+    ("bbs6 a, 2", Some("c3ff")), // the manual: c300; ca65 is copied
     ("cpy $12", Some("c412")),
     ("cmp $12", Some("c512")),
     ("dec $12", Some("c612")),
@@ -1034,7 +1034,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("seb6 $12", Some("cf12")),
     ("bne 2", Some("d000")),
     ("cmp ($12),y", Some("d112")),
-    ("bbc6 a, 2", Some("d300")), // ca65: d3ff; the manual counts from * + 2
+    ("bbc6 a, 2", Some("d3ff")), // the manual: d300; ca65 is copied
     ("cmp $12,x", Some("d512")),
     ("dec $12,x", Some("d612")),
     ("bbc6 $12, 3", Some("d71200")),
@@ -1047,7 +1047,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("cpx #$12", Some("e012")),
     ("sbc ($12,x)", Some("e112")),
     ("div $12,x", None),         // ca65 has no such mnemonic
-    ("bbs7 a, 2", Some("e300")), // ca65: e3ff; the manual counts from * + 2
+    ("bbs7 a, 2", Some("e3ff")), // the manual: e300; ca65 is copied
     ("cpx $12", Some("e412")),
     ("sbc $12", Some("e512")),
     ("inc $12", Some("e612")),
@@ -1062,7 +1062,7 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("seb7 $12", Some("ef12")),
     ("beq 2", Some("f000")),
     ("sbc ($12),y", Some("f112")),
-    ("bbc7 a, 2", Some("f300")), // ca65: f3ff; the manual counts from * + 2
+    ("bbc7 a, 2", Some("f3ff")), // the manual: f300; ca65 is copied
     ("sbc $12,x", Some("f512")),
     ("inc $12,x", Some("f612")),
     ("bbc7 $12, 3", Some("f71200")),
@@ -1074,8 +1074,8 @@ const MEASURED_M740: &[(&str, Option<&str>)] = &[
     ("clb7 $12", Some("ff12")),
     ("rmb0 $12", Some("1f12")),
     ("rmb7 $12", Some("ff12")),
-    ("fst", None), // ca65: e2; not lowered: neither manual describes it
-    ("slw", None), // ca65: c2; not lowered: neither manual describes it
+    ("fst", Some("e2")), // not in the 740 family manuals; ca65 is copied
+    ("slw", Some("c2")), // not in the 740 family manuals; ca65 is copied
     ("jsr $FF12", Some("2212")),
     ("jsr $FEFF", Some("20fffe")),
     ("jmp ($12)", Some("b212")),
@@ -1445,13 +1445,11 @@ fn brk_takes_a_signature_where_ca65_allows_one() {
     assert!(lowered("brk ($12)", &Names::default()).is_err());
 }
 
-/// A `COP` without its signature byte is refused, where ca65 writes a lone
-/// `$02`: the 65816 takes the next byte as the signature anyway.
+/// A `COP` without its signature byte is a lone `$02`, as ca65 writes it,
+/// though the 65816 takes the next byte as the signature anyway.
 #[test]
-fn cop_needs_its_signature() {
+fn a_bare_cop_is_one_byte_as_ca65_writes_it() {
     let profile = Profile::CA65_2_19_6502.with_cpu(Cpu::Wdc65816);
-    let Err(problem) = lowered_on(profile, "cop", &Names::default()) else {
-        panic!("a bare `cop` lowers")
-    };
-    assert!(problem.contains("signature byte"), "{problem}");
+    let op = lowered_on(profile, "cop", &Names::default()).expect("lowers");
+    assert_eq!(encode(&op, &|_| None).as_deref(), Some("02"));
 }
