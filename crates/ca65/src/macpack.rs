@@ -1,19 +1,21 @@
 //! The macro packages `.macpack` reads in, written for this crate.
 //!
 //! ca65 V2.19 reads a package, such as `generic`, from a `.mac` file that
-//! ships with cc65. This crate does not copy those files. Each package here
-//! is written from ca65's manual and from what ca65 V2.19 was measured to
-//! make, line by line, with every macro, argument shape and error checked.
-//! Asm198x records those measurements in its verdict corpus, and the
-//! assembler gives the same bytes and refusals.
+//! ships with cc65. Each package here is written from ca65's manual and from
+//! what ca65 V2.19 was measured to make, line by line, with every macro,
+//! argument shape and error checked. Asm198x records those measurements in
+//! its verdict corpus, and the assembler gives the same bytes and refusals.
 //!
 //! Two things are worth knowing:
 //!
 //! - ca65 V2.19 defines the `CPU_` constants itself, so the `cpu` package
 //!   only warns that it is no longer needed. See [`predefined`].
-//! - `scrcode` in the `cbm` package works out an expression's screen code
-//!   from the value of the whole expression. ca65's own package gets some
-//!   expressions wrong, such as `1+1`; Asm198x names that difference.
+//! - `scrcode` in the `cbm`, `apple2` and `atari` packages follows cc65's
+//!   own `.mac` files token for token, because they substitute each argument
+//!   into their arithmetic as written, without brackets. So `scrcode 1+1`
+//!   in the `cbm` package writes `$02`, though `scrcode 2` writes `$82`, as
+//!   ca65 V2.19 does. That is copied, under 198x's decision to copy the
+//!   reference, bugs included. cc65 is under the zlib licence.
 
 /// The text of the package `.macpack` names, in lower case as ca65 spells
 /// it, or `None` if there is no such package.
@@ -29,9 +31,9 @@ pub fn package(name: &str) -> Option<String> {
         "generic" => GENERIC.to_owned(),
         "longbranch" => longbranch(),
         "cpu" => CPU.to_owned(),
-        "cbm" => scrcode(CBM, true),
-        "apple2" => scrcode(APPLE2, false),
-        "atari" => scrcode(ATARI, true),
+        "cbm" => scrcode(CBM, "{arg1}"),
+        "apple2" => scrcode(APPLE2, "arg1"),
+        "atari" => scrcode(ATARI, "arg1"),
         "module" => MODULE.to_owned(),
         _ => return None,
     })
@@ -172,59 +174,80 @@ fn longbranch() -> String {
 /// `cpu`: ca65 V2.19 defines the `CPU_` constants itself.
 const CPU: &str = ".warning \"'.macpack cpu' is no longer required\"\n";
 
-/// `apple2`'s screen code of a character `v`: the character with its top
-/// bit set, which is out of range for a character that already has it.
-const APPLE2: &str = "(v)+$80";
+/// `apple2`'s helper, as cc65's `apple2.mac` has it: the character with
+/// its top bit set, which is out of range for one that already has it.
+const APPLE2: &str = "\
+.macro _scrcode char
+.if (char < 256)
+.byte (char + 128)
+.else
+.error \"scrcode: Character constant out of range\"
+.endif
+.endmacro
+";
 
-/// The C64's screen code of a PETSCII character `v`.
-const CBM: &str = "<((v) + $80*((v) < $20) - $40*((v) >= $40 .and (v) < $60) \
-                   - $20*((v) >= $60 .and (v) < $80) + $40*((v) >= $80 .and (v) < $A0) \
-                   - $40*((v) >= $A0 .and (v) < $C0) + $80*((v) >= $C0))";
+/// `cbm`'s helper, as cc65's `cbm.mac` has it: the C64's screen code of a
+/// PETSCII character, worked out by `scrbyte`, which is defined too.
+const CBM: &str = "\
+.define scrbyte(code) (<(.strat (\"h@dbdlhh\", code >> 5) << 4) ^ code)
+.macro _scrcode char
+.if (char < 256)
+.byte scrbyte {char}
+.else
+.error \"scrcode: Character constant out of range\"
+.endif
+.endmacro
+";
 
-/// The Atari's internal code of an ATASCII character `v`.
-const ATARI: &str = "<((v) + $40*((v) < $20) - $20*((v) >= $20 .and (v) < $60) \
-                     + $40*((v) >= $80 .and (v) < $A0) - $20*((v) >= $A0 .and (v) < $E0))";
+/// `atari`'s helper, as cc65's `atari.mac` has it: the Atari's internal
+/// code of an ATASCII character.
+const ATARI: &str = "\
+.macro _scrcode char
+.if (char >= 0) .and (char <= 31)
+.byte (char + 64)
+.elseif (char >= 32) .and (char <= 95)
+.byte (char - 32)
+.elseif (char >= 96) .and (char <= 127)
+.byte char
+.elseif (char >= 128) .and (char <= 159)
+.byte (char + 64)
+.elseif (char >= 160) .and (char <= 223)
+.byte (char - 32)
+.elseif (char >= 224) .and (char <= 255)
+.byte char
+.else
+.error \"scrcode: Character constant out of range\"
+.endif
+.endmacro
+";
 
-/// A package defining `scrcode`, which lays down each of up to nine
-/// arguments as screen codes: a string a character at a time, after the
-/// character map, or a number, a character or a name, which must be 255 at
-/// most. `code` is the screen code of a character `v`. With `unsigned`, a
-/// value below 0 is refused too, as the `cbm` and `atari` packages do; the
-/// `apple2` package lays one down plus `$80`.
-fn scrcode(code: &str, unsigned: bool) -> String {
-    let of = |value: &str| code.replace('v', value);
-    let range = if unsigned {
-        "(a1) < 0 .or (a1) > 255"
-    } else {
-        "(a1) > 255"
-    };
+/// A package defining `scrcode`, after its `helper`, `_scrcode`, as cc65's
+/// packages define it: each of up to nine arguments laid down by the helper,
+/// a string a character at a time, or a number, a character or a name as
+/// written. `blank` is what `.blank` tests, which `cbm.mac` writes in braces
+/// and the others do not.
+fn scrcode(helper: &str, blank: &str) -> String {
     format!(
-        ".macro scrcode a1, a2, a3, a4, a5, a6, a7, a8, a9\n\
-         .ifblank a1\n\
+        "{helper}\
+         .macro scrcode arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9\n\
+         .if .blank ({blank})\n\
          .exitmacro\n\
          .endif\n\
-         .if .match(.left(1, {{a1}}), \"\")\n\
-         .if .tcount({{a1}}) <> 1\n\
-         .error \"scrcode: invalid argument type\"\n\
-         .else\n\
-         .repeat .strlen(a1), i\n\
-         .byte {string}\n\
+         .if .match ({{arg1}}, \"\")\n\
+         .repeat .strlen (arg1), i\n\
+         _scrcode {{.strat (arg1, i)}}\n\
          .endrepeat\n\
-         .endif\n\
-         .elseif .match(.left(1, {{a1}}), 0) .or .match(.left(1, {{a1}}), 'a') .or .match(.left(1, {{a1}}), name)\n\
-         .if {range}\n\
-         .error \"scrcode: Character constant out of range\"\n\
-         .else\n\
-         .byte {value}\n\
-         .endif\n\
+         .elseif .match (.left (1, {{arg1}}), 0)\n\
+         _scrcode arg1\n\
+         .elseif .match (.left (1, {{arg1}}), 'a')\n\
+         _scrcode arg1\n\
+         .elseif .match (.left (1, {{arg1}}), identifier)\n\
+         _scrcode arg1\n\
          .else\n\
          .error \"scrcode: invalid argument type\"\n\
          .endif\n\
-         scrcode a2, a3, a4, a5, a6, a7, a8, a9\n\
-         .endmacro\n",
-        string = of(".strat(a1, i)"),
-        range = range,
-        value = of("a1"),
+         scrcode arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9\n\
+         .endmacro\n"
     )
 }
 
@@ -264,8 +287,8 @@ mod tests {
         }
         assert_eq!(package("nope"), None);
         assert!(longbranch().contains(".macro jvc target"));
-        assert!(scrcode(APPLE2, false).contains(".byte (.strat(a1, i))+$80"));
-        assert!(scrcode(CBM, true).contains(".if (a1) < 0 .or (a1) > 255"));
+        assert!(scrcode(APPLE2, "arg1").contains(".byte (char + 128)"));
+        assert!(scrcode(CBM, "{arg1}").contains(".if .blank ({arg1})"));
     }
 
     #[test]
