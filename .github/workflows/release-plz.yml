@@ -26,3 +26,6 @@ jobs:
       DISCORD_RELEASE_WEBHOOK_ALL: ${{ secrets.DISCORD_RELEASE_WEBHOOK_ALL }}
     with:
       announce: true
+      # Each new changelog entry is written from the changelog.d/ fragments
+      # its pull requests added (umbrella decisions/releasing-published-crates.md).
+      changelog-fragments: true

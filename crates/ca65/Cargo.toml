@@ -8,6 +8,8 @@ repository.workspace = true
 readme = "../../README.md"
 keywords = ["ca65", "6502", "assembler", "parser", "retro"]
 categories = ["parsing"]
+# Release notes waiting for the next release; the release commit deletes them.
+exclude = ["changelog.d"]
 
 [dependencies]
 lang198x-syntax = "0.1.4"
