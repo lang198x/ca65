@@ -9,11 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.0.37](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.36...lang198x-ca65-v0.0.37) - 2026-12-02
 
-### Fixed
+### Changed
 
-- *(macpack)* define scrcode as cc65's own packages do
-- *(lower)* write COP and the M740's instructions as ca65 does
-- *(expand)* end a macro after its repeat when .exitmacro is inside, as ca65 does
+- **`.exitmacro` inside a `.repeat` now does what ca65 V2.19 does.** The
+  repeat runs to its end, every line of every round, and only then does the
+  macro end, skipping its lines after the repeat. Before, both were left at
+  once, as ca65's manual describes but ca65 does not do. This follows 198x's
+  decision to copy the reference, bugs included.
+- **COP, the M740 and `scrcode` now give ca65 V2.19's bytes,** under
+  198x's decision to copy the reference, bugs included. A bare `cop` is
+  `$02`. On the M740, `INC A` and `DEC A` are `$1A` and `$3A`, `LDM` lays
+  the address first, and a bit branch on A lands a byte early, as ca65
+  writes them, each with a warning. `FST` and `SLW` are `$E2` and `$C2`.
+  The `cbm`, `apple2` and `atari` packages define `scrcode` as cc65's own
+  do, so `scrcode 1+1` in `cbm` writes `$02`.
 
 ## [0.0.36](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.35...lang198x-ca65-v0.0.36) - 2026-11-30
 
