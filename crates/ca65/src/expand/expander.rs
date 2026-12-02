@@ -30,9 +30,10 @@
 //! that run. A conditional opened in a macro stays open after the macro
 //! ends, as in ca65, unless `.exitmacro` leaves it.
 //!
-//! `.exitmacro` inside a repeat inside a macro leaves both at once. ca65
-//! V2.19 instead finishes the repeat first, which its manual's "abort a macro
-//! expansion immediately" does not allow; that is a bug not copied here.
+//! `.exitmacro` inside a repeat inside a macro ends the macro only once the
+//! repeat has run to its end, every line of every round, as ca65 V2.19 does,
+//! though its manual says it aborts the expansion immediately. That is
+//! copied, under 198x's decision to copy the reference, bugs included.
 
 use std::collections::{HashMap, HashSet};
 
@@ -370,6 +371,9 @@ struct Source {
     /// For a macro call, how many conditionals were open when it started,
     /// for `.exitmacro`.
     call_depth: Option<usize>,
+    /// For a macro call, whether `.exitmacro` was read in a repeat inside
+    /// it: the call ends when its own lines would be read next.
+    exiting: bool,
     /// For a repeat, the times round still to come.
     repeat: Option<Repeat>,
     /// The mode its lines were parsed in. A file's line read under
@@ -956,6 +960,7 @@ impl Expander {
             mode: self.mode,
             next: 0,
             call_depth,
+            exiting: false,
             repeat: None,
             file: match id {
                 TextId::File(file) => Some(file),
@@ -970,6 +975,15 @@ impl Expander {
     fn read(&mut self) -> Option<(Line, Vec<Diagnostic>, TextId)> {
         loop {
             self.rejoin();
+            // A macro call `.exitmacro` left from inside a repeat ends once
+            // the repeats have run.
+            if self.sources.last().is_some_and(|s| s.exiting) {
+                if let Some(depth) = self.sources.last().and_then(|s| s.call_depth) {
+                    self.conditionals.truncate(depth);
+                }
+                self.sources.pop();
+                continue;
+            }
             let source = self.sources.last_mut()?;
             if let Some(line) = source.lines.get(source.next).cloned() {
                 let problems = source
@@ -2052,7 +2066,9 @@ impl Expander {
     }
 
     /// `.exitmacro`: leaves the innermost macro call, closing the
-    /// conditionals opened inside it.
+    /// conditionals opened inside it. Read in a repeat inside the call, it
+    /// leaves the call only once the repeats have run to their end, every
+    /// line of every round, as ca65 V2.19 does.
     fn exit_macro(&mut self, command: &Command, text: TextId) {
         let Some(index) = self.sources.iter().rposition(|s| s.call_depth.is_some()) else {
             self.report(
@@ -2062,6 +2078,10 @@ impl Expander {
             );
             return;
         };
+        if index + 1 < self.sources.len() {
+            self.sources[index].exiting = true;
+            return;
+        }
         if let Some(depth) = self.sources[index].call_depth {
             self.conditionals.truncate(depth);
         }
