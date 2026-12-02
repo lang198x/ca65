@@ -66,12 +66,14 @@ pub fn instruction(
         return sweet16(instruction, &written, range, known);
     }
     // ca65's M740 table has two clock instructions of older 740 parts that
-    // the 740 family manuals do not describe, so Isa198x has no form for them.
+    // the 740 family manuals do not describe, so Isa198x has no form for
+    // them. ca65 writes `FST` as `$E2` and `SLW` as `$C2`, which is copied.
     if cpu == Cpu::M740 && matches!(written.as_str(), "FST" | "SLW") {
-        return Err(super::expr::unsupported(
-            range,
-            &format!("`{written}`, which the 740 family manuals do not describe,"),
-        ));
+        if instruction.operands().next().is_some() {
+            return Err(invalid(range, "Illegal addressing mode"));
+        }
+        let code = if written == "FST" { 0xE2 } else { 0xC2 };
+        return Ok(Operation::Bytes(vec![Ir::Num(code)]));
     }
     let mnemonic = match (cpu, written.as_str()) {
         (Cpu::Csg65ce02 | Cpu::Csg4510 | Cpu::Mega45gs02, "PHD") => "PHW".to_owned(),
@@ -119,6 +121,17 @@ pub fn instruction(
     }
     if cpu == Cpu::M740 && mnemonic == "LDM" {
         return load_memory(&operands, range, known);
+    }
+    // ca65's M740 table gives `INC A` and `DEC A` the 65C02's codes, `$1A`
+    // and `$3A`, where the 740 family manual has them the other way round.
+    // ca65 is copied, with a warning.
+    if cpu == Cpu::M740
+        && matches!(mnemonic.as_str(), "INC" | "DEC")
+        && (operands.is_empty()
+            || matches!(operands.as_slice(), [only] if only.accumulator().is_some()))
+    {
+        let code = if mnemonic == "INC" { 0x1A } else { 0x3A };
+        return Ok(Operation::Bytes(vec![Ir::Num(code)]));
     }
     if has("block") {
         return block_transfer(&mnemonic, &operands, range, known);
@@ -445,7 +458,7 @@ fn block_move(
 
 /// The 65816's `COP` or `WDM` with its signature byte, written as an
 /// immediate or a zero-page address. ca65 also takes `COP` with none, as
-/// one byte, which Isa198x has no form for yet.
+/// one byte, which is copied, with a warning.
 fn signature(
     mnemonic: &str,
     operands: &[Operand],
@@ -460,16 +473,10 @@ fn signature(
     };
     let operand = match operands {
         [operand] => operand,
-        // ca65 writes a lone `$02` for `COP`, but the 65816 reads the byte
-        // after it as the signature whatever it is, so a `COP` without one
-        // runs into the next instruction. Asm198x names the difference
-        // `cop-signature`.
-        [] if mnemonic == "COP" => {
-            return Err(invalid(
-                range,
-                "`COP` takes a signature byte: the 65816 reads the next byte as one",
-            ));
-        }
+        // ca65 writes a lone `$02` for `COP`, though the 65816 reads the
+        // byte after it as the signature whatever it is, so a `COP` without
+        // one runs into the next instruction. That is copied.
+        [] if mnemonic == "COP" => return Ok(Operation::Bytes(vec![Ir::Num(0x02)])),
         [] => return Err(illegal(range)),
         [_, extra, ..] => {
             return Err(invalid(
@@ -551,10 +558,14 @@ fn bit_branch(
                 "this addressing mode is not one this instruction has",
             ));
         }
+        // ca65 counts the displacement from the byte after a three-byte
+        // instruction, though this one is two bytes, so its branch lands a
+        // byte early: `bbs0 a, 5` at 0 is `03 02`. That is copied.
+        let early = Ir::Bin(BinOp::Sub, Box::new(value(target)?), Box::new(Ir::Num(1)));
         return Ok(Operation::Instruction {
             mnemonic: mnemonic.to_owned(),
             mode: "accumulator,relative",
-            operands: vec![value(target)?],
+            operands: vec![early],
         });
     }
     if !has("zeropage,relative") {
@@ -652,8 +663,9 @@ fn sweet16(
     }
 }
 
-/// The M740's `LDM`, which ca65 writes `LDM zz, #nn`. The manual's encoding
-/// lays the value down before the address, `$3C nn zz`.
+/// The M740's `LDM`, which ca65 writes `LDM zz, #nn` and lays down as
+/// written, `$3C zz nn`, where the 740 family manual has the value first,
+/// `$3C nn zz`. ca65 is copied, with a warning.
 fn load_memory(
     operands: &[Operand],
     range: TextRange,
@@ -678,7 +690,7 @@ fn load_memory(
     Ok(Operation::Instruction {
         mnemonic: "LDM".to_owned(),
         mode: "immediate,zeropage",
-        operands: vec![value, lowered],
+        operands: vec![lowered, value],
     })
 }
 
@@ -879,3 +891,32 @@ fn register(token: Option<SyntaxToken>) -> Option<String> {
 
 #[cfg(test)]
 mod tests;
+
+/// The warning for an instruction ca65 V2.19 assembles other than as its CPU
+/// or the CPU's manual says, which is copied under 198x's decision to copy
+/// the reference, bugs included: `None` for any other.
+pub(crate) fn warning(instruction: &Instruction, profile: Profile) -> Option<String> {
+    let cpu = Mode::of(profile).cpu();
+    let mnemonic = instruction.mnemonic()?.text().to_ascii_uppercase();
+    let operands: Vec<Operand> = instruction.operands().collect();
+    let what = match (cpu, mnemonic.as_str(), operands.as_slice()) {
+        (Cpu::Wdc65816, "COP", []) => {
+            "`COP` written with no signature byte, so the 65816 reads the next byte as one"
+        }
+        (Cpu::M740, "INC" | "DEC", []) => "the 65C02's code, not the 740 family manual's",
+        (Cpu::M740, "INC" | "DEC", [only]) if only.accumulator().is_some() => {
+            "the 65C02's code, not the 740 family manual's"
+        }
+        (Cpu::M740, "LDM", [_, _]) => {
+            "the address before the value, where the 740 family manual has the value first"
+        }
+        (Cpu::M740, bit, [tested, _])
+            if (bit.starts_with("BBS") || bit.starts_with("BBC"))
+                && tested.accumulator().is_some() =>
+        {
+            "a displacement counted a byte too far, so the branch lands a byte early"
+        }
+        _ => return None,
+    };
+    Some(format!("{what}, as ca65 V2.19 writes it"))
+}

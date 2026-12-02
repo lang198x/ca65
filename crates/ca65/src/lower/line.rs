@@ -227,6 +227,17 @@ pub fn line(line: &ActiveLine, profile: Profile, known: &dyn Known) -> Result<Lo
         match syntax.statement() {
             None => None,
             Some(Statement::Instruction(instruction)) => {
+                // One of ca65's own bugs, copied: the instruction, then a
+                // warning saying what ca65 wrote.
+                if let Some(message) = instruction::warning(&instruction, profile) {
+                    defined.push(Item {
+                        label: None,
+                        op: Some(Operation::Diagnose {
+                            severity: DiagSeverity::Warning,
+                            message,
+                        }),
+                    });
+                }
                 Some(instruction::instruction(&instruction, profile, known)?)
             }
             Some(Statement::Assignment(assignment)) => {

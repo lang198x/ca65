@@ -2419,3 +2419,55 @@ fn bank_asks_the_assembler() {
     let refused = assemble(".byte <.bank(h)\nh: nop\n").expect_err("not lowered");
     assert!(refused.contains("`.bank`"), "{refused}");
 }
+
+/// Each line of `source`, lowered under `profile`, as the expander hands
+/// them over.
+fn every_line(source: &str, profile: Profile) -> Vec<super::Lowered> {
+    let mut expander = Expander::new(source, profile).expect("parses");
+    let mut mini = Mini::default();
+    let mut lowered = Vec::new();
+    while let Some(active) = expander.next_line(&mut mini) {
+        lowered.push(line(&active, profile, &mini).expect("accepted"));
+    }
+    lowered
+}
+
+#[test]
+fn what_ca65_writes_against_its_cpu_is_copied_with_a_warning() {
+    // Measured on ca65 V2.19, whose bytes these are: `COP` with no
+    // signature, and the M740's `INC A`, `LDM` and bit branches on A, where
+    // the 740 family manual says otherwise.
+    for (cpu, text) in [
+        (crate::Cpu::Wdc65816, " cop\n"),
+        (crate::Cpu::M740, " inc a\n"),
+        (crate::Cpu::M740, " dec\n"),
+        (crate::Cpu::M740, " ldm $12, #$34\n"),
+        (crate::Cpu::M740, " bbs0 a, 2\n"),
+    ] {
+        let profile = Profile::CA65_2_19_6502.with_cpu(cpu);
+        let lowered = every_line(text, profile).remove(0);
+        let warned = lowered.items.iter().any(|item| {
+            matches!(&item.op, Some(Operation::Diagnose {
+                severity: DiagSeverity::Warning,
+                message,
+            }) if message.ends_with("as ca65 V2.19 writes it"))
+        });
+        assert!(warned, "{text}");
+    }
+    // The same instructions as their CPU has them say nothing.
+    for (cpu, text) in [
+        (crate::Cpu::Wdc65816, " cop $12\n"),
+        (crate::Cpu::M740, " bbs0 $12, 2\n"),
+        (crate::Cpu::M740, " inc $12\n"),
+    ] {
+        let profile = Profile::CA65_2_19_6502.with_cpu(cpu);
+        let lowered = every_line(text, profile).remove(0);
+        assert!(
+            lowered
+                .items
+                .iter()
+                .all(|item| !matches!(item.op, Some(Operation::Diagnose { .. }))),
+            "{text}"
+        );
+    }
+}
