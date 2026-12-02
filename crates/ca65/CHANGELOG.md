@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.37](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.36...lang198x-ca65-v0.0.37) - 2026-12-02
+
+### Fixed
+
+- *(macpack)* define scrcode as cc65's own packages do
+- *(lower)* write COP and the M740's instructions as ca65 does
+- *(expand)* end a macro after its repeat when .exitmacro is inside, as ca65 does
+
 ## [0.0.36](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.35...lang198x-ca65-v0.0.36) - 2026-11-30
 
 The `ir` feature now lowers to `asm198x-ir` 0.1, its first release from its
