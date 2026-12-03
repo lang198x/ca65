@@ -1,1 +1,0 @@
-- Match ca65's constant address sizes, SWEET16 SET operand checks, and 65816 near addresses. Preserve and warn about ca65's far indexed 45GS02 Q encodings.
