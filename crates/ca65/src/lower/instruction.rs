@@ -6,7 +6,7 @@
 //! mode". Range checks, such as a zero-page operand above `$FF`, are left to
 //! the back end, which has the final values.
 
-use asm198x_ir::{BinOp, Expr as Ir, Operation};
+use asm198x_ir::{BinOp, Expr as Ir, Operation, Piece};
 use isa198x::InstructionSet;
 use lang198x_syntax::{Diagnostic, SyntaxToken, TextRange};
 
@@ -193,6 +193,12 @@ pub fn instruction(
             return Err(invalid(extra.syntax().text_range(), message));
         }
     };
+    if cpu == Cpu::Mega45gs02
+        && let Some(operand) = operand
+        && let Some(operation) = quad_far_indexed(&mnemonic, operand, known)?
+    {
+        return Ok(operation);
+    }
     let (mode, value) = match operand {
         None if mnemonic != written && matches!(written.as_str(), "INA" | "DEA") => {
             ("accumulator", None)
@@ -265,6 +271,23 @@ pub fn instruction(
             ),
             (_, value) => value,
         };
+    // EmitCode reduces known 65816 near addresses to their low word.
+    // A forward symbol is checked by the linker using its eventual value.
+    let value = match value {
+        Some(value)
+            if cpu == Cpu::Wdc65816
+                && matches!(
+                    form.mode,
+                    "absolute" | "absolute,x" | "absolute,y" | "(absolute,x)"
+                ) =>
+        {
+            Some(match expr::plain(&value, known) {
+                Some(near) if near < 0 => Ir::Num(near & 0xFFFF),
+                _ => value,
+            })
+        }
+        value => value,
+    };
     // ca65 lets `TMA` read one mapping register at a time, so its value
     // must have one bit set, or none. A value not known yet is left alone.
     if cpu == Cpu::HuC6280
@@ -288,6 +311,60 @@ pub fn instruction(
         mode: form.mode,
         operands: value.into_iter().collect(),
     })
+}
+
+/// ca65 accepts a far indexed address on six 45GS02 Q instructions.
+/// Its address-mode table has a zero entry for that form, so it writes the
+/// base opcode by itself, then the three-byte address. The ISA omits that
+/// invalid form, but the lowered instruction preserves the tool's bytes.
+fn quad_far_indexed(
+    mnemonic: &str,
+    operand: &Operand,
+    known: &dyn Known,
+) -> Result<Option<Operation>, Diagnostic> {
+    let base = match mnemonic {
+        "ASLQ" => 0x00,
+        "DEQ" => 0xC0,
+        "INQ" => 0xE0,
+        "LSRQ" => 0x40,
+        "ROLQ" => 0x20,
+        "RORQ" => 0x60,
+        _ => return Ok(None),
+    };
+    if operand.indirect().is_some()
+        || !register(operand.index().and_then(|i| i.register())).is_some_and(|index| index == "x")
+    {
+        return Ok(None);
+    }
+    let Some(value) = operand.expr() else {
+        return Ok(None);
+    };
+    let value = expr::expression(&value, known)?;
+    let forced = operand
+        .address_size()
+        .map(|token| token.text().trim_end_matches(':').to_ascii_lowercase());
+    if !match forced.as_deref() {
+        Some("f") => true,
+        None => expr::size(&value, known) == Size::Far,
+        _ => false,
+    } {
+        return Ok(None);
+    }
+    Ok(Some(Operation::ComputedInstruction(vec![
+        Piece::Lit(0x42),
+        Piece::Lit(0x42),
+        Piece::Lit(base),
+        Piece::Packed {
+            expr: value,
+            bytes: 3,
+            scale: 1,
+            min: 0,
+            max: 0xFF_FFFF,
+            mask: 0xFF_FFFF,
+            or_bits: 0,
+            what: "far indexed address",
+        },
+    ])))
 }
 
 /// Whether `instruction`'s operand is an immediate value.
@@ -647,6 +724,15 @@ fn sweet16(
             }
         },
         [register, constant] => {
+            if register.at().is_some() {
+                return Err(illegal());
+            }
+            if let Some(at) = constant.at() {
+                return Err(invalid(
+                    at.text_range(),
+                    "Expected an expression but found `@`",
+                ));
+            }
             let number = register_number(register)?.ok_or_else(illegal)?;
             let constant = constant
                 .expr()
@@ -895,11 +981,18 @@ mod tests;
 /// The warning for an instruction ca65 V2.19 assembles other than as its CPU
 /// or the CPU's manual says, which is copied under 198x's decision to copy
 /// the reference, bugs included: `None` for any other.
-pub(crate) fn warning(instruction: &Instruction, profile: Profile) -> Option<String> {
+pub(crate) fn warning(
+    instruction: &Instruction,
+    profile: Profile,
+    op: &Operation,
+) -> Option<String> {
     let cpu = Mode::of(profile).cpu();
     let mnemonic = instruction.mnemonic()?.text().to_ascii_uppercase();
     let operands: Vec<Operand> = instruction.operands().collect();
     let what = match (cpu, mnemonic.as_str(), operands.as_slice()) {
+        (Cpu::Mega45gs02, _, _) if matches!(op, Operation::ComputedInstruction(_)) => {
+            "the base opcode followed by a three-byte address, even though the 45GS02 has no far indexed form for this Q instruction"
+        }
         (Cpu::Wdc65816, "COP", []) => {
             "`COP` written with no signature byte, so the 65816 reads the next byte as one"
         }

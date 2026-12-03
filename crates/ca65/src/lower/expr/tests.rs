@@ -335,6 +335,8 @@ impl Known for Clock {
             "z" => Value::Address(Size::Zero),
             "w" => Value::Opaque(Size::Absolute),
             "far" => Value::Constant(0x12_3456),
+            "negative" => Value::Constant(-1),
+            "wide" => Value::Constant(0x100_0000),
             "seg" => Value::Placed {
                 segment: 1,
                 offset: 0,
@@ -379,6 +381,8 @@ fn the_functions_that_describe_the_assembly() {
     assert_eq!(value(".addrsize(z)"), Ok(1));
     assert_eq!(value(".addrsize(w)"), Ok(2));
     assert_eq!(value(".addrsize(far)"), Ok(3));
+    assert_eq!(value(".addrsize(negative)"), Ok(4));
+    assert_eq!(value(".addrsize(wide)"), Ok(4));
     // A size the name was declared with comes before its value's.
     assert_eq!(value(".addrsize(seg)"), Ok(3));
     assert_eq!(value(".addrsize(m)"), Ok(2));

@@ -1370,6 +1370,8 @@ const MEASURED_SWEET16: &[(&str, Option<&str>)] = &[
     ("ld @5", Some("45")),
     ("ld 2+3", Some("25")),
     ("set r16, 1", None),
+    ("set r9,@$1234", None),
+    ("set @r9,$1234", None),
     ("ld", None),
     ("set r5", None),
     ("ld r5, 1", None),
@@ -1417,6 +1419,25 @@ fn every_line_of_cc65s_opcode_tests_for_the_6502s_relatives_assembles_as_ca65_as
         }
     }
     assert!(wrong.is_empty(), "{}\n{}", wrong.len(), wrong.join("\n"));
+}
+
+#[test]
+fn known_negative_near_addresses_keep_the_low_word() {
+    let profile = Profile::CA65_2_19_6502.with_cpu(Cpu::Wdc65816);
+    let known = Names::default();
+    for (source, expected) in [
+        ("eor -129,y", "597fff"),
+        ("jmp -32769", "4cff7f"),
+        ("jmp (-32769,x)", "7cff7f"),
+        ("jsr -32769", "20ff7f"),
+    ] {
+        let operation = lowered_on(profile, source, &known).expect("lowers");
+        assert_eq!(
+            encode_on(Cpu::Wdc65816, &operation, &|_| None).as_deref(),
+            Some(expected),
+            "{source}"
+        );
+    }
 }
 
 /// ca65 V2.19 writes a signature byte after `BRK` on every CPU but the M740

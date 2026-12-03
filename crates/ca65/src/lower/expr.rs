@@ -159,7 +159,15 @@ fn function(call: &CallExpr, range: TextRange, known: &dyn Known) -> Result<Ir, 
                 Value::Unknown => {
                     return Err(invalid(range, &format!("unknown symbol or scope `{name}`")));
                 }
-                Value::Constant(value) => Size::of(value),
+                Value::Constant(value) => {
+                    let bytes = match value {
+                        0..=0xFF => 1,
+                        0x100..=0xFFFF => 2,
+                        0x1_0000..=0xFF_FFFF => 3,
+                        _ => 4,
+                    };
+                    return Ok(Ir::Num(bytes));
+                }
                 Value::Address(size)
                 | Value::Opaque(size)
                 | Value::Placed { size, .. }
