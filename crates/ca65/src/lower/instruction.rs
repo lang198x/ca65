@@ -12,8 +12,8 @@ use lang198x_syntax::{Diagnostic, SyntaxToken, TextRange};
 
 use super::expr::{self, invalid};
 use super::{Known, Size, Value};
-use crate::ast::{Instruction, Operand, View};
-use crate::{Cpu, Feature, Mode, Profile};
+use crate::ast::{Instruction, Literal, Operand, View};
+use crate::{Cpu, Feature, Mode, Profile, kinds};
 
 /// Lowers `instruction` as ca65 V2.19 assembles it under `profile`.
 ///
@@ -117,7 +117,7 @@ pub fn instruction(
     };
     let operands: Vec<Operand> = instruction.operands().collect();
     if has("zeropage,relative") || has("accumulator,relative") {
-        return bit_branch(&mnemonic, &operands, &has, range, known);
+        return bit_branch(cpu, &mnemonic, &operands, &has, range, known);
     }
     if cpu == Cpu::M740 && mnemonic == "LDM" {
         return load_memory(&operands, range, known);
@@ -617,6 +617,7 @@ fn plain(operand: &Operand, known: &dyn Known) -> Result<Ir, Diagnostic> {
 /// A Rockwell bit branch, `BBRn zp, target` or `BBSn zp, target`, as ca65's
 /// `PutBitBranch` reads it: two values, each an expression.
 fn bit_branch(
+    cpu: Cpu,
     mnemonic: &str,
     operands: &[Operand],
     has: &dyn Fn(&str) -> bool,
@@ -638,7 +639,8 @@ fn bit_branch(
         // ca65 counts the displacement from the byte after a three-byte
         // instruction, though this one is two bytes, so its branch lands a
         // byte early: `bbs0 a, 5` at 0 is `03 02`. That is copied.
-        let early = Ir::Bin(BinOp::Sub, Box::new(value(target)?), Box::new(Ir::Num(1)));
+        let target = expr::offset_pc(&value(target)?, 1);
+        let early = Ir::Bin(BinOp::Sub, Box::new(target), Box::new(Ir::Num(1)));
         return Ok(Operation::Instruction {
             mnemonic: mnemonic.to_owned(),
             mode: "accumulator,relative",
@@ -654,7 +656,17 @@ fn bit_branch(
     Ok(Operation::Instruction {
         mnemonic: mnemonic.to_owned(),
         mode: "zeropage,relative",
-        operands: vec![value(tested)?, value(target)?],
+        // PutBitBranch emits the opcode before reading the zero-page
+        // operand, and that byte before reading the target. The M740's
+        // GetEA reads the first operand before emitting either byte.
+        operands: vec![
+            if cpu == Cpu::M740 {
+                value(tested)?
+            } else {
+                expr::offset_pc(&value(tested)?, 1)
+            },
+            expr::offset_pc(&value(target)?, 2),
+        ],
     })
 }
 
@@ -978,6 +990,16 @@ fn register(token: Option<SyntaxToken>) -> Option<String> {
 #[cfg(test)]
 mod tests;
 
+fn reads_location_counter(operand: &Operand) -> bool {
+    operand
+        .syntax()
+        .descendants()
+        .filter_map(|element| element.into_node())
+        .filter_map(Literal::cast)
+        .filter_map(|literal| literal.token())
+        .any(|token| matches!(token.kind(), kinds::STAR | kinds::DOLLAR))
+}
+
 /// The warning for an instruction ca65 V2.19 assembles other than as its CPU
 /// or the CPU's manual says, which is copied under 198x's decision to copy
 /// the reference, bugs included: `None` for any other.
@@ -1007,7 +1029,19 @@ pub(crate) fn warning(
             if (bit.starts_with("BBS") || bit.starts_with("BBC"))
                 && tested.accumulator().is_some() =>
         {
-            "a displacement counted a byte too far, so the branch lands a byte early"
+            "a displacement counted from a three-byte instruction for the two-byte accumulator form"
+        }
+        (_, _, [tested, target])
+            if matches!(
+                op,
+                Operation::Instruction {
+                    mode: "zeropage,relative",
+                    ..
+                }
+            ) && (reads_location_counter(target)
+                || (cpu != Cpu::M740 && reads_location_counter(tested))) =>
+        {
+            "the location counter within the instruction as its operands are emitted"
         }
         _ => return None,
     };

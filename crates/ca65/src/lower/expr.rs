@@ -476,6 +476,15 @@ pub(super) fn linear(expr: &Ir, known: &dyn Known) -> Option<Sum> {
     }
 }
 
+/// Shift references to this line's location counter by already emitted bytes.
+pub(super) fn offset_pc(expr: &Ir, bytes: i64) -> Ir {
+    if matches!(expr, Ir::Pc) {
+        Ir::Bin(BinOp::Add, Box::new(Ir::Pc), Box::new(Ir::Num(bytes)))
+    } else {
+        map_children(expr, &mut |child| offset_pc(child, bytes))
+    }
+}
+
 /// `expr` with each of its direct parts replaced by `map`.
 fn map_children(expr: &Ir, map: &mut dyn FnMut(&Ir) -> Ir) -> Ir {
     let boxed = |inner: &Ir, map: &mut dyn FnMut(&Ir) -> Ir| Box::new(map(inner));
