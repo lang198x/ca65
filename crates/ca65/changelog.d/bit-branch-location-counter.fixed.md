@@ -1,0 +1,1 @@
+- Match the location counter in ca65 bit-branch operands and warn when ca65 reads it after emitting part of the instruction.

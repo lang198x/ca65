@@ -1474,3 +1474,26 @@ fn a_bare_cop_is_one_byte_as_ca65_writes_it() {
     let op = lowered_on(profile, "cop", &Names::default()).expect("lowers");
     assert_eq!(encode(&op, &|_| None).as_deref(), Some("02"));
 }
+
+#[test]
+fn bit_branch_location_counter_matches_native_ca65() {
+    for (cpu, source, expected) in [
+        (Cpu::Csg65ce02, "bbr0 $02,*+$34", "0f0233"),
+        (Cpu::Csg65ce02, "bbs7 <*,(* + 5)", "ff0104"),
+        (Cpu::Csg65ce02, "bbs7 <*,5", "ff0102"),
+        (Cpu::Csg65ce02, "bbr0 $02,2*3", "0f0203"),
+        (Cpu::Mos65c02, "bbr0 $02,*", "0f02ff"),
+        (Cpu::Csg4510, "bbr0 $02,*", "0f02ff"),
+        (Cpu::Mega45gs02, "bbr0 $02,*", "0f02ff"),
+        (Cpu::M740, "bbs0 <*,*", "0700ff"),
+        (Cpu::M740, "bbs0 a,*", "03fe"),
+    ] {
+        let profile = Profile::CA65_2_19_6502.with_cpu(cpu);
+        let operation = lowered_on(profile, source, &Names::default()).expect("bit branch");
+        assert_eq!(
+            encode_on(cpu, &operation, &|_| None).as_deref(),
+            Some(expected),
+            "{source}"
+        );
+    }
+}

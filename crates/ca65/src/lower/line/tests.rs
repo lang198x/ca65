@@ -2444,6 +2444,9 @@ fn what_ca65_writes_against_its_cpu_is_copied_with_a_warning() {
         (crate::Cpu::M740, " dec\n"),
         (crate::Cpu::M740, " ldm $12, #$34\n"),
         (crate::Cpu::M740, " bbs0 a, 2\n"),
+        (crate::Cpu::M740, " bbs0 $02,*\n"),
+        (crate::Cpu::Csg65ce02, " bbr0 $02,*+$34\n"),
+        (crate::Cpu::Csg65ce02, " bbs7 <*,5\n"),
     ] {
         let profile = Profile::CA65_2_19_6502.with_cpu(cpu);
         let lowered = every_line(text, profile).remove(0);
@@ -2460,6 +2463,8 @@ fn what_ca65_writes_against_its_cpu_is_copied_with_a_warning() {
         (crate::Cpu::Wdc65816, " cop $12\n"),
         (crate::Cpu::Mega45gs02, " aslq 65535,x\n"),
         (crate::Cpu::M740, " bbs0 $12, 2\n"),
+        (crate::Cpu::M740, " bbs0 <*, 2\n"),
+        (crate::Cpu::Csg65ce02, " bbr0 $02,2*3\n"),
         (crate::Cpu::M740, " inc $12\n"),
     ] {
         let profile = Profile::CA65_2_19_6502.with_cpu(cpu);
