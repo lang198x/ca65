@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(lower)* match ca65's operand and address size verdicts
+- Match ca65's constant address sizes, SWEET16 SET operand checks, and 65816 near addresses. Preserve and warn about ca65's far indexed 45GS02 Q encodings.
 
 ## [0.0.37](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.36...lang198x-ca65-v0.0.37) - 2026-12-02
 
