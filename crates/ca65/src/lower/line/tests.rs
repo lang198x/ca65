@@ -2439,6 +2439,7 @@ fn what_ca65_writes_against_its_cpu_is_copied_with_a_warning() {
     // the 740 family manual says otherwise.
     for (cpu, text) in [
         (crate::Cpu::Wdc65816, " cop\n"),
+        (crate::Cpu::Mega45gs02, " aslq 65536,x\n"),
         (crate::Cpu::M740, " inc a\n"),
         (crate::Cpu::M740, " dec\n"),
         (crate::Cpu::M740, " ldm $12, #$34\n"),
@@ -2457,6 +2458,7 @@ fn what_ca65_writes_against_its_cpu_is_copied_with_a_warning() {
     // The same instructions as their CPU has them say nothing.
     for (cpu, text) in [
         (crate::Cpu::Wdc65816, " cop $12\n"),
+        (crate::Cpu::Mega45gs02, " aslq 65535,x\n"),
         (crate::Cpu::M740, " bbs0 $12, 2\n"),
         (crate::Cpu::M740, " inc $12\n"),
     ] {
