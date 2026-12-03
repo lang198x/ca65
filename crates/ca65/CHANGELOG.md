@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.38](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.37...lang198x-ca65-v0.0.38) - 2026-12-03
+
+### Fixed
+
+- *(lower)* match ca65's operand and address size verdicts
+
 ## [0.0.37](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.36...lang198x-ca65-v0.0.37) - 2026-12-02
 
 ### Changed
