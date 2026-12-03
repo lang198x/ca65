@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.0.39](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.38...lang198x-ca65-v0.0.39) - 2026-12-03
+
+### Fixed
+
+- *(lower)* match the location counter in ca65 bit branches
+
 ## [0.0.38](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.37...lang198x-ca65-v0.0.38) - 2026-12-03
 
 ### Fixed
