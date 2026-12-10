@@ -27,5 +27,5 @@ jobs:
     with:
       announce: true
       # Each new changelog entry is written from the changelog.d/ fragments
-      # its pull requests added (the umbrella's decision *How a published crate lands work and describes a release* (private)).
+      # its pull requests added (the 198x family's decision *How a published crate lands work and describes a release* (private)).
       changelog-fragments: true
