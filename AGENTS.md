@@ -10,7 +10,7 @@ before changing anything here:
 
 - Lang198x's [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md):
   families, profiles, the tree, testing. ca65 is a family of one.
-- 198x's [assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md):
+- the umbrella's decision *The assembly source layer moves to Lang198x* (private; not part of this repository):
   what Lang198x owns and what Asm198x owns, and the migration gates. This is
   its stage 3.
 
