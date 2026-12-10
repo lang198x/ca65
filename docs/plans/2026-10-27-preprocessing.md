@@ -5,7 +5,7 @@
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-[assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md),
+assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private),
 stage 3.
 
 Turn the files a person wrote into the lines ca65 V2.19 assembles. That means

@@ -6,7 +6,7 @@ It follows step 5, [preprocessing](2026-10-27-preprocessing.md).
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-[assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md).
+assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private).
 
 ca65 works on tokens. When a macro, a repeat, a define-style macro or a
 token function makes something, ca65 hands on the tokens it made. The
