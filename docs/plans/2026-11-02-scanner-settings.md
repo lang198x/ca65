@@ -4,7 +4,7 @@
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-[assembly source layer decision](https://github.com/stevehill1981/198x/blob/main/decisions/assembly-source-layer-moves-to-lang198x.md).
+assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private).
 **Follows:** Lang198x's record on
 [settings that change how source is read](https://github.com/lang198x/lang198x/blob/main/decisions/reading-settings.md),
 which sets the rules here for every family. This plan is ca65's part of it.
