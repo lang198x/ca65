@@ -5,7 +5,7 @@
 **Binding records:** Lang198x's
 [shared syntax layer decision](https://github.com/lang198x/lang198x/blob/main/decisions/shared-syntax-layer.md)
 and 198x's
-assembly source layer decision (the umbrella's decision *The assembly source layer moves to Lang198x*, private).
+assembly source layer decision (the 198x family's decision *The assembly source layer moves to Lang198x*, private).
 
 ca65 runs a token function such as `.sprintf` when its scanner reaches it,
 partway through a line. By then, everything before it on the line has been

@@ -4,7 +4,7 @@ Each pull request that releases (`feat`, `fix`, `perf` or `revert`) adds a
 file here holding its release note. The release branch writes the next
 `CHANGELOG.md` entry from these files and deletes them, so the note is
 written with the change and reviewed with the code. The family's
-release decision (the umbrella's decision *Decision: how a published crate lands work and describes a release*, private)
+release decision (the 198x family's decision *Decision: how a published crate lands work and describes a release*, private)
 says why.
 
 **Name** a fragment `<slug>.<section>.md`. The slug is anything unique, such
