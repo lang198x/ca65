@@ -11,8 +11,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- *(lower)* accept jml (address) on the 65816
-- *(lower)* let a 65816 program declare far names
+- **`far` names can be declared on the 65816.** `.export`, `.import` and
+  `.global` refused `name: far` on every CPU, with a message about the 6502.
+  They now take it on the 65816, as ca65 V2.19 does, so a program can name code
+  and data in another bank.
+- **An address size is read the same way wherever it is written.** After
+  `.segment`, `far` is now refused on a CPU with 16-bit addresses, and `dp` and
+  `long` are refused everywhere, as ca65 refuses them.
+- **`jml (address)` is read on the 65816.** ca65 takes it as another way to
+  write `jml [address]`, the jump through a three-byte pointer.
 
 ## [0.0.39](https://github.com/lang198x/ca65/compare/lang198x-ca65-v0.0.38...lang198x-ca65-v0.0.39) - 2026-12-03
 
