@@ -271,12 +271,12 @@ pub fn line(line: &ActiveLine, profile: Profile, known: &dyn Known) -> Result<Lo
                     scope = Some(change);
                     None
                 }
-                None => match segment_change(&command)? {
+                None => match segment_change(&command, line.cpu())? {
                     Some(change) => {
                         segment = Some(change);
                         None
                     }
-                    None => match declared(&command, known)? {
+                    None => match declared(&command, line.cpu(), known)? {
                         Some((declared, values)) => {
                             visibility = Some(declared);
                             defined = values;
@@ -510,7 +510,7 @@ impl Known for OnLine<'_> {
 
 /// The change to the segment a command makes, if it is `.segment`, one of
 /// its short forms, `.pushseg` or `.popseg`.
-fn segment_change(command: &Command) -> Result<Option<Segment>, Diagnostic> {
+fn segment_change(command: &Command, cpu: crate::Cpu) -> Result<Option<Segment>, Diagnostic> {
     let range = command.syntax().text_range();
     let word = command
         .word()
@@ -545,25 +545,37 @@ fn segment_change(command: &Command) -> Result<Option<Segment>, Diagnostic> {
                 _ => None,
             }
             .ok_or_else(|| invalid(range, "`.segment` takes the segment's name, in quotes"))?;
-            let size = match command.address_size() {
-                None => None,
-                Some(word) => Some(address_size(&word.text().to_ascii_lowercase()).ok_or_else(
-                    || unsupported(range, &format!("the address size `{}`", word.text())),
-                )?),
-            };
+            let size = command
+                .address_size()
+                .map(|word| address_size(&word, cpu))
+                .transpose()?;
             Some(Segment::Use { name, size })
         }
         _ => None,
     })
 }
 
-/// The address size a word after a colon names, as ca65 spells them.
-fn address_size(word: &str) -> Option<Size> {
-    match word {
-        "zeropage" | "zp" | "direct" | "dp" => Some(Size::Zero),
-        "absolute" | "abs" | "near" => Some(Size::Absolute),
-        "far" | "long" => Some(Size::Far),
-        _ => None,
+/// The address size `word`, written after a colon, names on `cpu`. ca65
+/// V2.19 reads it the same way after a segment, a scope and a declared name:
+/// `far` is only for the 65816, and it knows `long` and `dword` but no CPU
+/// has them.
+fn address_size(word: &SyntaxToken, cpu: crate::Cpu) -> Result<Size, Diagnostic> {
+    let range = word.text_range();
+    match word.text().to_ascii_lowercase().as_str() {
+        "zeropage" | "zp" | "direct" => Ok(Size::Zero),
+        "absolute" | "abs" | "near" => Ok(Size::Absolute),
+        "far" if cpu == crate::Cpu::Wdc65816 => Ok(Size::Far),
+        "far" | "long" | "dword" => Err(invalid(
+            range,
+            "Invalid address size specification for current CPU",
+        )),
+        _ => Err(invalid(
+            range,
+            &format!(
+                "Expected an address size specifier but found `{}`",
+                word.text()
+            ),
+        )),
     }
 }
 
@@ -613,6 +625,7 @@ fn included_binary(
 /// each export written with a value.
 fn declared(
     command: &Command,
+    cpu: crate::Cpu,
     known: &dyn Known,
 ) -> Result<Option<(Visibility, Vec<Item>)>, Diagnostic> {
     let word = command
@@ -644,21 +657,7 @@ fn declared(
             return Err(invalid(range, "a declared name has no scope before it"));
         }
         let size = match item.address_size() {
-            Some(word) => match address_size(&word.text().to_ascii_lowercase()) {
-                Some(Size::Far) => {
-                    return Err(invalid(
-                        range,
-                        "the address size `far` is not one the 6502 has",
-                    ));
-                }
-                Some(size) => Some(size),
-                None => {
-                    return Err(invalid(
-                        range,
-                        &format!("`{}` is not an address size", word.text()),
-                    ));
-                }
-            },
+            Some(word) => Some(address_size(&word, cpu)?),
             None => zero_page.then_some(Size::Zero),
         };
         if let Some(value) = item.value() {
@@ -769,30 +768,10 @@ fn scope_change(command: &Command, cpu: crate::Cpu) -> Result<Option<Scope>, Dia
     let procedure = word == ".proc" || word == ".endproc";
     match word.as_str() {
         ".scope" | ".proc" => {
-            let mut written = None;
-            if let Some(size) = command.address_size() {
-                let text = size.text().to_ascii_lowercase();
-                written = Some(match text.as_str() {
-                    "near" | "abs" | "absolute" => Size::Absolute,
-                    "far" if cpu == crate::Cpu::Wdc65816 => Size::Far,
-                    "far" | "long" | "dword" => {
-                        return Err(invalid(
-                            size.text_range(),
-                            "Invalid address size specification for current CPU",
-                        ));
-                    }
-                    "zp" | "direct" | "zeropage" => Size::Zero,
-                    _ => {
-                        return Err(invalid(
-                            size.text_range(),
-                            &format!(
-                                "Expected an address size specifier but found `{}`",
-                                size.text()
-                            ),
-                        ));
-                    }
-                });
-            }
+            let written = command
+                .address_size()
+                .map(|word| address_size(&word, cpu))
+                .transpose()?;
             let name = command.name().map(|name| name.text());
             let procedure = procedure && name.is_some();
             Ok(Some(Scope::Open {
