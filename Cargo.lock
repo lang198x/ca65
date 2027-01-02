@@ -175,7 +175,7 @@ checksum = "7d1d3e2faac83a0716c827f4aa8795cf55df1ec98d14d3ead13d9fd2ad8a87ed"
 
 [[package]]
 name = "lang198x-ca65"
-version = "0.0.39"
+version = "0.0.40"
 dependencies = [
  "asm198x-ir",
  "isa198x",
