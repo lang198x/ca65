@@ -462,6 +462,14 @@ const MEASURED_65816: &[(&str, Option<&str>)] = &[
     ("cop z:#$12", None),    // Illegal addressing mode
     ("wdm $12,1", None),     // Illegal addressing mode
     ("jml [$1234],y", None), // Illegal addressing mode
+    ("jml [$1234]", Some("dc3412")),
+    ("jml ($1234)", Some("dc3412")),
+    ("jml ($12)", Some("dc1200")),
+    ("jml ($1234),y", None), // Illegal addressing mode
+    ("jml ($1234,x)", None), // Illegal addressing mode
+    ("jml a:($1234)", None), // Illegal addressing mode
+    ("jmp ($1234)", Some("6c3412")),
+    ("jmp [$1234]", Some("dc3412")),
     ("lda [$12],x", None),   // Expected `Y` but found `X`
     ("lda z:[$12]", None),   // Illegal addressing mode
     ("lda ($12,s),x", None), // Expected `Y` but found `X`
