@@ -791,7 +791,6 @@ fn segment_commands_are_reported() {
         segment(".segment \"A\": abs\n"),
         used("A", Some(Size::Absolute))
     );
-    assert_eq!(segment(".segment \"F\": far\n"), used("F", Some(Size::Far)));
     for (word, name) in [
         (".code", "CODE"),
         (".RODATA", "RODATA"),
@@ -954,14 +953,80 @@ fn ca65_refuses_a_label_before_a_scope() {
 #[test]
 fn what_is_not_lowered_yet_says_so() {
     let profile = Profile::CA65_2_19_6502;
-    for source in [".byte .bank(1)\n", ".segment \"X\": dword\n"] {
+    let source = ".byte .bank(1)\n";
+    let mut expander = Expander::new(source, profile).expect("parses");
+    let mut mini = Mini::default();
+    let active = expander.next_line(&mut mini).expect("a line");
+    let problem = line(&active, profile, &mini)
+        .err()
+        .unwrap_or_else(|| panic!("{source:?} lowers"));
+    assert_eq!(problem.kind(), DiagnosticKind::Unsupported, "{source:?}");
+}
+
+/// Measured on ca65 V2.19 (Git 8d86ca7), on the 6502, 4510, 45GS02, HuC6280
+/// and 65816: the words it takes after a colon are the same in all of these
+/// places, and `far` is only for the 65816.
+#[test]
+fn an_address_size_is_read_the_same_way_everywhere() {
+    const WRONG_CPU: &str = "Invalid address size specification for current CPU";
+    let size = |source: &str, cpu| -> Result<Option<Size>, String> {
+        let profile = Profile::CA65_2_19_6502.with_cpu(cpu);
         let mut expander = Expander::new(source, profile).expect("parses");
         let mut mini = Mini::default();
         let active = expander.next_line(&mut mini).expect("a line");
-        let problem = line(&active, profile, &mini)
-            .err()
-            .unwrap_or_else(|| panic!("{source:?} lowers"));
-        assert_eq!(problem.kind(), DiagnosticKind::Unsupported, "{source:?}");
+        let lowered = line(&active, profile, &mini).map_err(|d| d.message().to_owned())?;
+        Ok(match (lowered.segment, lowered.scope, lowered.visibility) {
+            (Some(Segment::Use { size, .. }), ..) | (_, Some(Scope::Open { size, .. }), _) => size,
+            (_, _, Some(declared)) => declared.names[0].size,
+            _ => None,
+        })
+    };
+    for before in [
+        ".segment \"S\"",
+        ".proc v",
+        ".export v",
+        ".import v",
+        ".global v",
+    ] {
+        for (word, takes) in [
+            ("zeropage", Size::Zero),
+            ("zp", Size::Zero),
+            ("direct", Size::Zero),
+            ("absolute", Size::Absolute),
+            ("abs", Size::Absolute),
+            ("near", Size::Absolute),
+            ("FAR", Size::Far),
+        ] {
+            let source = format!("{before}: {word}\n");
+            assert_eq!(
+                size(&source, crate::Cpu::Wdc65816),
+                Ok(Some(takes)),
+                "{source}"
+            );
+            for cpu in [
+                crate::Cpu::Mos6502,
+                crate::Cpu::Csg4510,
+                crate::Cpu::Mega45gs02,
+                crate::Cpu::HuC6280,
+            ] {
+                let expected = match takes {
+                    Size::Far => Err(WRONG_CPU.to_owned()),
+                    _ => Ok(Some(takes)),
+                };
+                assert_eq!(size(&source, cpu), expected, "{cpu:?}: {source}");
+            }
+        }
+        for word in ["long", "dword"] {
+            let source = format!("{before}: {word}\n");
+            let refused = size(&source, crate::Cpu::Wdc65816);
+            assert_eq!(refused, Err(WRONG_CPU.to_owned()), "{source}");
+        }
+        for word in ["dp", "bogus"] {
+            let source = format!("{before}: {word}\n");
+            let refused = size(&source, crate::Cpu::Wdc65816);
+            let expected = format!("Expected an address size specifier but found `{word}`");
+            assert_eq!(refused, Err(expected), "{source}");
+        }
     }
 }
 
