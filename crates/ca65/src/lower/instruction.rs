@@ -875,6 +875,9 @@ fn choose(
             {
                 "(indirect)"
             }
+            // `JML (abs)` is `JML [abs]` with the other brackets. `JMP` has
+            // both, and there the brackets choose.
+            (None, None) if !has("indirect") && has("[absolute]") => "[absolute]",
             (None, None) => "indirect",
             _ => return Err(None),
         };
